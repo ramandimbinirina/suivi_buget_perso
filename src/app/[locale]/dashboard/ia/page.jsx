@@ -1,0 +1,38 @@
+"use client"
+import React from 'react'
+import AssistantChat from '@/components/AssistantChat'
+import { MessageCircle } from 'lucide-react'
+import { colors } from '@/styles/colors'
+import { useLanguage } from '@/context/LanguageContext'
+
+export default function AssistantIAPage({ params }) {
+  const { locale } = params || {}
+  const { t } = useLanguage()
+
+  return (
+    <div className="min-h-screen p-4 sm:p-6 bg-gray-50 dark:bg-gray-900">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-3 rounded-xl" style={{ backgroundColor: colors.secondary }}>
+              <MessageCircle className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">{t('ia.title')}</h1>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mt-1">{t('ia.subtitle')}</p>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+            <div className="w-2 h-2 bg-green-500 dark:bg-green-400 rounded-full animate-pulse"></div>
+            <span>{t('ia.online')}</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
+          <AssistantChat />
+        </div>
+      </div>
+    </div>
+  )
+}
+

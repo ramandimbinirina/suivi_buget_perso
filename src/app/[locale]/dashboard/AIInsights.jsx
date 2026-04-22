@@ -1,0 +1,241 @@
+"use client"
+import { useEffect, useState, useMemo } from 'react'
+import { 
+  Brain, 
+  TrendingUp, 
+  Lightbulb, 
+  BarChart3, 
+  AlertCircle,
+  Sparkles,
+  Target,
+  ArrowRight
+} from 'lucide-react'
+import aiService from '@/services/aiService'
+import { colors } from '@/styles/colors'
+
+export default function AIInsights() {
+  const [insights, setInsights] = useState(null)
+  const [prediction, setPrediction] = useState(null)
+  const [recs, setRecs] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [currencyCode, setCurrencyCode] = useState('EUR')
+
+  // Charger la devise depuis localStorage
+  useEffect(() => {
+    try {
+      const rawUser = localStorage.getItem('user')
+      if (rawUser) {
+        try {
+          const user = JSON.parse(rawUser)
+          const code = (user?.devise || '').toString().trim().toUpperCase()
+          if (code) {
+            setCurrencyCode(code)
+            return
+          }
+        } catch {}
+      }
+      const stored = localStorage.getItem('devise') || localStorage.getItem('currency') || localStorage.getItem('currencyCode')
+      if (stored && typeof stored === 'string') {
+        setCurrencyCode(stored.toUpperCase())
+      }
+    } catch {}
+  }, [])
+
+  const currencySymbol = useMemo(() => {
+    const code = (currencyCode || '').toString().trim().toUpperCase()
+    if (code === 'MGA') return 'Ar'
+    if (code === 'EUR') return '€'
+    if (code === 'USD') return '$'
+    if (code === 'GBP') return '£'
+    if (code === 'XOF') return 'CFA'
+    return code || '€'
+  }, [currencyCode])
+
+  const formatAmount = (amount) => {
+    const num = Number(amount || 0)
+    const code = (currencyCode || '').toString().trim().toUpperCase()
+    if (code === 'MGA') {
+      const intStr = Math.round(num).toLocaleString('fr-FR', { maximumFractionDigits: 0, minimumFractionDigits: 0 })
+      return `${intStr} Ar`
+    }
+    return `${num.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencySymbol}`
+  }
+
+  useEffect(() => {
+    let mounted = true
+    async function load() {
+      try {
+        setLoading(true)
+        setError('')
+        const [i, p, r] = await Promise.all([
+          aiService.getInsights(),
+          aiService.getPrediction(),
+          aiService.getRecommendations()
+        ])
+        if (!mounted) return
+        setInsights(i)
+        setPrediction(p)
+        setRecs(r)
+      } catch (e) {
+        if (!mounted) return
+        setError(e?.message || 'Erreur lors du chargement des insights IA')
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+    load()
+    return () => { mounted = false }
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-gray-900 mb-4"></div>
+          <p className="text-gray-600">Analyse en cours par l'IA...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-xl p-6">
+        <div className="flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600" />
+          <div>
+            <h4 className="font-semibold text-red-900">Erreur de chargement</h4>
+            <p className="text-sm text-red-700 mt-1">{error}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Section Analyse des dépenses */}
+      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-100">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-blue-100 rounded-lg">
+            <BarChart3 className="w-5 h-5 text-blue-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900">Analyse des dépenses</h3>
+        </div>
+        
+        {insights ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-white rounded-lg p-4 border border-blue-100">
+                <p className="text-xs text-gray-600 mb-1">Total des dépenses</p>
+                <p className="text-xl font-bold text-gray-900">{formatAmount(insights?.total)}</p>
+              </div>
+              <div className="bg-white rounded-lg p-4 border border-blue-100">
+                <p className="text-xs text-gray-600 mb-1">Moyenne mensuelle</p>
+                <p className="text-xl font-bold text-gray-900">{formatAmount(insights?.avgMonthly)}</p>
+              </div>
+            </div>
+
+            {(insights?.topCategories || []).length > 0 && (
+              <div className="bg-white rounded-lg p-4 border border-blue-100">
+                <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
+                  <Target className="w-4 h-4 text-blue-600" />
+                  Top catégories
+                </h4>
+                <div className="space-y-2">
+                  {(insights.topCategories || []).slice(0, 5).map((c, idx) => (
+                    <div key={c.categorie || idx} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
+                      <span className="text-sm text-gray-700">{c.categorie || 'Sans catégorie'}</span>
+                      <span className="text-sm font-semibold text-gray-900">{formatAmount(c.total)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-600">Aucune donnée d'analyse disponible</p>
+        )}
+      </div>
+
+      {/* Section Prévision */}
+      <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-6 border border-purple-100">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-purple-100 rounded-lg">
+            <Brain className="w-5 h-5 text-purple-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900">Prévision du prochain mois</h3>
+        </div>
+
+        {prediction ? (
+          <div className="space-y-4">
+            <div className="bg-white rounded-lg p-6 border border-purple-100">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <p className="text-xs text-gray-600 mb-1">Montant prévu</p>
+                  <p className="text-2xl font-bold text-gray-900">{formatAmount(prediction?.prediction)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-gray-600 mb-1">Niveau de confiance</p>
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 bg-gray-200 rounded-full h-2">
+                      <div 
+                        className="bg-purple-600 h-2 rounded-full transition-all duration-500"
+                        style={{ width: `${Math.round((prediction?.confidence || 0) * 100)}%` }}
+                      ></div>
+                    </div>
+                    <span className="text-sm font-semibold text-purple-600">
+                      {Math.round((prediction?.confidence || 0) * 100)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <Sparkles className="w-4 h-4 text-purple-500" />
+                <span>Basé sur l'analyse de vos données historiques</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-600">Aucune prévision disponible pour le moment</p>
+        )}
+      </div>
+
+      {/* Section Recommandations */}
+      <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-6 border border-emerald-100">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-emerald-100 rounded-lg">
+            <Lightbulb className="w-5 h-5 text-emerald-600" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900">Recommandations personnalisées</h3>
+        </div>
+
+        {(recs?.recommendations || []).length > 0 ? (
+          <div className="space-y-3">
+            {recs.recommendations.map((r, idx) => (
+              <div 
+                key={idx} 
+                className="bg-white rounded-lg p-4 border border-emerald-100 hover:shadow-md transition-shadow"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-0.5">
+                    <div className="w-6 h-6 bg-emerald-100 rounded-full flex items-center justify-center">
+                      <ArrowRight className="w-3 h-3 text-emerald-600" />
+                    </div>
+                  </div>
+                  <p className="text-sm text-gray-700 flex-1">{r.message || r}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg p-6 border border-emerald-100 text-center">
+            <Lightbulb className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+            <p className="text-sm text-gray-600">Aucune recommandation disponible pour le moment</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
